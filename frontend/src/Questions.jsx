@@ -1,11 +1,16 @@
 import { useState, useEffect } from 'react'
+import {useAuth0} from "@auth0/auth0-react";
 
-function Questions({ token, onLogout }) {
+function Questions() {
   const [questions, setQuestions] = useState([])
   const [loading, setLoading] = useState(true)
+  const { logout, getAccessTokenSilently } = useAuth0()
 
   useEffect(() => {
-    fetch('http://localhost:3001/api/questions', {
+    async function fetchQuestions(){
+        const token = await getAccessTokenSilently({});
+
+        fetch('http://localhost:3001/api/questions', {
       headers: {
         Authorization: `Bearer ${token}`
       }
@@ -14,8 +19,9 @@ function Questions({ token, onLogout }) {
       .then(data => {
         setQuestions(data)
         setLoading(false)
-      })
-  }, [])
+        })
+    } fetchQuestions()
+    }, [])
 
   if (loading) return <p>Loading questions...</p>
 
@@ -23,7 +29,14 @@ function Questions({ token, onLogout }) {
     <div style={{ padding: '40px', fontFamily: 'sans-serif', maxWidth: '800px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h1>SF Prep</h1>
-        <button onClick={onLogout}>Logout</button>
+        <button onClick={() => {
+            logout({
+                logoutParams: {
+                    returnTo: window.location.origin
+                }
+            });
+            }}
+            >Logout</button>
       </div>
 
       {questions.map(question => (

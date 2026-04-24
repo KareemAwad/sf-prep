@@ -1,13 +1,17 @@
+require('dotenv').config()
+
 const express = require('express')
 const cors = require('cors')
 const db = require('./database')
 
 const bcrypt = require('bcrypt')
 const jwt = require('jsonwebtoken')
+const jwksClient = require('jwks-rsa')
 
 const app = express()
 const PORT = 3001
-const JWT_SECRET = 'your-secret-key-change-this-in-production'
+const client = jwksClient({jwksUri:`https://${process.env.AUTH0_DOMAIN}/.well-known/jwks.json`})
+
 
 // Middleware
 app.use(cors())
@@ -79,6 +83,12 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Server is running' })
 })
 
+function getKey(header, callback){
+  client.getSigningKey(header.kid, (err, key)  => {
+    const signingKey = key.getPublicKey()
+    callback(null, signingKey)
+  })
+}
 
 // Middleware to verify JWT
 function requireAuth(req, res, next) {
@@ -89,14 +99,19 @@ function requireAuth(req, res, next) {
   }
 
   const token = authHeader.split(' ')[1]
-
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET)
-    req.user = decoded
-    next()
-  } catch (err) {
-    return res.status(401).json({ error: 'Invalid or expired token' })
-  }
+  jwt.verify(token, getKey, {
+    audience: process.env.AUTH0_AUDIENCE,
+    issuer: `https://${process.env.AUTH0_DOMAIN}/`,
+    algorithms: ['RS256']
+  }, (err, decoded) => {
+    if (err){
+      return res.status(401).json({ error: 'Unable to verify token'})
+    }
+    else{
+      req.user = decoded
+      next()
+    }
+  })
 }
 
 // Protected route - requires login
