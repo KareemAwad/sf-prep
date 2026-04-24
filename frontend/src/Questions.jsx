@@ -4,24 +4,41 @@ import {useAuth0} from "@auth0/auth0-react";
 function Questions() {
   const [questions, setQuestions] = useState([])
   const [loading, setLoading] = useState(true)
-  const { logout, getAccessTokenSilently } = useAuth0()
+  const { logout, getAccessTokenSilently, loginWithRedirect } = useAuth0()
 
   useEffect(() => {
-    async function fetchQuestions(){
-        const token = await getAccessTokenSilently({});
+    async function fetchQuestions() {
+    try {
+      const token = await getAccessTokenSilently({
+        authorizationParams: {
+          audience: import.meta.env.VITE_AUTH0_AUDIENCE
+        }
+      })
 
-        fetch('http://localhost:3001/api/questions', {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    })
-      .then(res => res.json())
-      .then(data => {
-        setQuestions(data)
-        setLoading(false)
+      fetch('http://localhost:3001/api/questions', {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+        .then(res => res.json())
+        .then(data => {
+          if (Array.isArray(data)) {
+            setQuestions(data)
+          }
+          setLoading(false)
         })
-    } fetchQuestions()
-    }, [])
+    } catch (err) {
+      if (err.error === 'consent_required') {
+        loginWithRedirect({
+          authorizationParams: {
+            audience: import.meta.env.VITE_AUTH0_AUDIENCE
+          }
+        })
+      }
+   }
+  } fetchQuestions()
+  },[])
+
 
   if (loading) return <p>Loading questions...</p>
 
